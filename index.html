@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#2a1f15">
+  <title>百子图 · 可交互长卷</title>
+  <meta name="claude:search" content="可交互的宋代苏汉臣《长春百子图》长卷（台北故宫开放数据高清原图）：在绢本古画里漫步，寻找一百一十一个孩子，点他们会动、会说话。蹴鞠、捉迷藏、鼓乐杂戏、斗促织、采莲、垂钓、荡秋千七个小游戏，可切换四季与晨昏，一天行程结束，中秋月下收成一幅长卷。也是一款国风横版探索小游戏。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect x=%274%27 y=%274%27 width=%2756%27 height=%2756%27 rx=%276%27 fill=%27%23b3261e%27/%3E%3Ctext x=%2732%27 y=%2745%27 font-size=%2738%27 text-anchor=%27middle%27 fill=%27%23f6e6cc%27 font-family=%27serif%27%3E%E7%99%BE%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="painting" tabindex="0" aria-label="苏汉臣《长春百子图》长卷。左右方向键控制红衣童子行走，点击画中孩子寻得百子，点击印章图标开始小游戏">
+    <canvas id="scene"></canvas>
+    <div id="loading"><div class="ld-seal">百子</div><div class="ld-bar"><span></span></div><p>正在展卷…</p></div>
+  </main>
+
+  <!-- 顶部：标题与寻子计数 -->
+  <header class="topbar">
+    <button id="titleSeal" class="title-seal" title="关于此画" aria-label="关于此画">百子图</button>
+    <button id="foundCounter" class="found-counter" title="百子图鉴" aria-label="打开百子图鉴">
+      <span class="fc-label">寻得</span><b id="foundNum">0</b><span class="fc-total">/ 111 子</span>
+    </button>
+    <button id="hintBtn" class="pill" title="寻踪：提示一个还没找到的孩子">寻踪</button>
+    <span class="mood-group">
+      <button id="seasonBtn" class="pill mood" title="时令：原画 / 春 / 夏 / 秋 / 冬（应季游戏会标出）">冬</button>
+      <button id="todBtn" class="pill mood" title="时辰：晨 / 午 / 暮 / 夜">午</button>
+      <button id="storyBtn" class="pill mood" title="「百子闹中秋」一日行程">行程</button>
+    </span>
+  </header>
+
+  <!-- 「百子闹中秋」行程飘带 -->
+  <div id="storyBar" class="story-bar" hidden>
+    <span class="sb-tag">百子闹中秋</span>
+    <b class="sb-hour">辰时</b><span class="sb-title">春园秋千</span>
+    <span class="sb-dots"></span>
+    <button id="storyGo" class="sb-go">前往</button>
+    <button id="storyOpen" class="sb-more" title="查看全天行程" aria-label="查看全天行程">⋯</button>
+    <button id="storyHide" class="sb-more" title="收起行程（顶栏「行程」可再打开）" aria-label="收起行程">×</button>
+  </div>
+
+  <div class="corner-controls">
+    <button id="sealsBtn" title="印谱" aria-label="印谱"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6M9 12h6M9 15h6"/></svg></button>
+    <button id="zoomBtn" title="放大细节" aria-label="放大细节"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6M10 7v6"/></svg></button>
+    <button id="soundBtn" title="声音" aria-label="声音" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path class="wave" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="mute-mark" d="m4 3 16 18"/></svg></button>
+    <button id="pauseBtn" title="暂停动画（空格）" aria-label="暂停动画"><svg viewBox="0 0 24 24"><path class="pz" d="M9 6v12M15 6v12"/><path class="pl" d="m9 6 9 6-9 6Z"/></svg></button>
+    <button id="fullBtn" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg></button>
+    <button id="helpBtn" title="玩法" aria-label="玩法"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7M12 17h.01"/></svg></button>
+    <claude-share></claude-share>
+  </div>
+
+  <!-- 底部：行走与板块 -->
+  <nav class="controls" aria-label="画卷控制">
+    <div class="walk">
+      <button id="leftBtn" aria-label="向左走" title="向左走 ←"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+      <button id="playBtn" aria-label="自动游览" title="自动游览"><svg viewBox="0 0 24 24"><path class="pl" d="m9 6 9 6-9 6Z"/><path class="pz" d="M9 6v12M15 6v12"/></svg></button>
+      <button id="rightBtn" aria-label="向右走" title="向右走 →"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="districts" id="districts"></div>
+    <button id="actBtn" class="act-btn" hidden><span class="act-glyph">戏</span><span class="act-text">开始</span></button>
+  </nav>
+  <div class="minimap" id="minimap" aria-label="画卷位置"><img id="miniImg" alt=""><div id="miniView"></div><div id="miniHero"></div></div>
+
+  <!-- 捉迷藏 HUD（在画卷上进行） -->
+  <div id="hideHud" class="hide-hud" hidden>
+    <div class="hh-portrait"><canvas id="hidePortrait" width="120" height="168"></canvas></div>
+    <div class="hh-info"><div class="hh-title">找到他！</div><div id="hideRound" class="hh-round">第一回</div><div class="hh-time"><span id="hideTime">30</span>息</div><div class="hh-bar"><span id="hideBar"></span></div></div>
+    <button id="hideQuit" class="pill small">不玩了</button>
+  </div>
+
+  <!-- 小游戏层 -->
+  <section id="gameLayer" hidden>
+    <canvas id="gameCanvas"></canvas>
+    <div class="game-top">
+      <div class="gt-title" id="gameTitle">小游戏</div>
+      <div class="gt-stats" id="gameStats"></div>
+      <button id="gamePause" class="gt-btn" title="暂停 (P)">暂停</button>
+      <button id="gameClose" class="gt-btn" title="回到画卷 (Esc)">回卷</button>
+    </div>
+    <div id="gameIntro" class="game-card" hidden>
+      <div class="gc-seal" id="introSeal">狮</div>
+      <h2 id="introTitle"></h2>
+      <p class="gc-sub" id="introSub"></p>
+      <div class="gc-lore" id="introLore" hidden><span class="gc-lore-tag">画中意</span><p></p></div>
+      <div class="gc-rules" id="introRules"></div>
+      <div class="gc-best" id="introBest"></div>
+      <button id="introStart" class="big-btn">开 始</button>
+    </div>
+    <div id="gamePaused" class="game-card small" hidden>
+      <h2>小憩片刻</h2>
+      <button id="resumeBtn" class="big-btn">继 续</button>
+      <button id="quitBtn" class="pill">回到画卷</button>
+    </div>
+    <div id="gameResult" class="game-card" hidden>
+      <div class="gr-stamp" id="resultStamp"></div>
+      <h2 id="resultTitle">完成</h2>
+      <div class="gr-grade" id="resultGrade">甲</div>
+      <div class="gr-lines" id="resultLines"></div>
+      <div class="gr-btns"><button id="againBtn" class="big-btn">再来一局</button><button id="backBtn" class="pill">回到画卷</button></div>
+    </div>
+  </section>
+
+  <!-- 图鉴 -->
+  <dialog id="albumDlg" class="scroll-dlg">
+    <div class="dlg-head"><h1>百子图鉴</h1><span id="albumCount"></span><button class="dlg-x" data-close>×</button></div>
+    <div class="album-groups" id="albumGroups"></div>
+    <div class="album-grid" id="albumGrid"></div>
+  </dialog>
+
+  <!-- 印谱 -->
+  <dialog id="sealsDlg" class="scroll-dlg">
+    <div class="dlg-head"><h1>印谱</h1><span id="sealsCount"></span><button class="dlg-x" data-close>×</button></div>
+    <p class="dlg-note">每个小游戏达到「乙」等即可盖下一方印；集齐百子可得「百子千孙」大印。</p>
+    <div class="seals-grid" id="sealsGrid"></div>
+    <div class="dlg-foot"><button id="saveCardBtn" class="pill">保存印谱画笺</button><button id="resetBtn" class="pill ghost">清空进度</button></div>
+  </dialog>
+
+  <!-- 玩法/关于 -->
+  <dialog id="helpDlg" class="scroll-dlg narrow">
+    <div class="dlg-head"><h1>玩法</h1><button class="dlg-x" data-close>×</button></div>
+    <div class="help-body">
+      <h3>行走与浏览</h3>
+      <ul>
+        <li><b>← →</b> 或底部箭头：红衣童子行走；<b>▶</b> 自动游览全卷</li>
+        <li>点击地面：童子走过去；拖动 / 滚轮：浏览画卷</li>
+        <li>双击、<b>Ctrl+滚轮</b>、双指：放大细看，放大后可上下拖动</li>
+        <li>手卷从右往左看：童子从卷首（右端）的春园出发，往左一路走到卷尾的冬院</li>
+        <li>底部九个板块与画卷同向排列：左起冬院、摸瞎、杂戏、竹林、琴书、荷塘、石畔、松下、春园</li>
+      </ul>
+      <h3>寻百子（主线）</h3>
+      <ul>
+        <li>画中藏着 <b>111</b> 个孩子，点中一个即「寻得」，收入图鉴</li>
+        <li>再次点他，他会跳一跳、说句童谣</li>
+        <li>找不到时点左上「寻踪」，会圈出一个还没找到的孩子</li>
+      </ul>
+      <h3>七个小游戏</h3>
+      <ul>
+        <li>画卷里闪动的印章就是游戏入口：童子走到旁边后按 <b>E</b>、点印章或点底部按钮开始</li>
+        <li>荡秋千　隔岸垂钓　泛舟采莲　斗促织　鼓乐杂戏　蒙眼捉人　梅下蹴鞠</li>
+        <li>拿到「乙」等以上盖一方印，进度保存在本机浏览器</li>
+      </ul>
+      <h3>时令与行程</h3>
+      <ul>
+        <li>顶栏「冬/春…」切换时令：画面色调、飘雪落花随之变化，应季的游戏印章会标「应季」</li>
+        <li>「午/夜…」切换时辰：夜里檐下挂灯、月上柳梢</li>
+        <li>「行程」：百子闹中秋一日游，辰时春园荡秋千，亥时赏月收卷</li>
+      </ul>
+      <h3>其他</h3>
+      <ul><li>空格暂停，<b>M</b> 声音，<b>F</b> 全屏，<b>Esc</b> 关闭</li></ul>
+    </div>
+  </dialog>
+
+  <dialog id="aboutDlg" class="scroll-dlg narrow">
+    <div class="dlg-head"><h1>关于《长春百子图》</h1><button class="dlg-x" data-close>×</button></div>
+    <div class="help-body">
+      <p>《长春百子图》卷，台北故宫博物院藏，院方题为「宋 苏汉臣」。<b>苏汉臣</b>是两宋之际的宫廷画家，开封人，宣和年间任画院待诏，南渡后在绍兴画院复职，最擅长画婴戏。绢本设色长卷，是否出自他本人之手，学界也有不同看法。</p>
+      <p>手卷从右往左展开：卷首是桃李盛开的春园，孩子们过溪桥、荡秋千、骑竹马、松下对弈；往左是夏日荷塘，光着身子下水采莲、撑船；再往左是书斋琴台、竹下观画、斗促织；卷尾是梅花开放的冬院，戴鬼脸的杂戏、蒙眼捉人、梅下蹴鞠。四季相接，所以叫「长春」。「百子」取多子多福之意，荷塘采莲又暗合「连（莲）生贵子」。</p>
+      <p class="muted">底图：国立故宫博物院开放数据（政府资料开放授权条款第 1 版，<a href="https://digitalarchive.npm.gov.tw/Collection/Detail/14366?dep=P" target="_blank" rel="noopener">典藏页</a>），由 17 张分段高清图拼接而成，未做 AI 放大。人物由原画抠出，小游戏中的道具为程序绘制。</p>
+      <button id="startOverBtn" class="pill">重看开卷</button>
+    </div>
+  </dialog>
+
+  <!-- 行程 -->
+  <dialog id="storyDlg" class="scroll-dlg narrow">
+    <div class="dlg-head"><h1>百子闹中秋 · 一日行程</h1><button class="dlg-x" data-close>×</button></div>
+    <div class="help-body">
+      <p class="muted">八月十五中秋这一天，跟着红衣童子从卷首的春园出发，从辰时玩到亥时。每完成一站（任何等第都算），天色随之推移；亥时月上中天、满园灯火，收起这一日的长卷。</p>
+      <ol class="story-list" id="storyList"></ol>
+    </div>
+    <div class="dlg-foot"><button id="storyDlgGo" class="pill">前往当前一站</button></div>
+  </dialog>
+
+  <!-- 收卷：中秋长卷 -->
+  <dialog id="finaleDlg" class="scroll-dlg finale-dlg">
+    <div class="dlg-head"><h1>中秋长卷</h1><button class="dlg-x" data-close>×</button></div>
+    <div class="fs-scroll"></div>
+    <p class="fs-stats"></p>
+    <p class="fs-verse">「但愿人长久，千里共婵娟。」<small>——苏轼《水调歌头》</small></p>
+    <div class="dlg-foot"><button id="finaleSave" class="pill">保存成图片</button><button id="finaleNew" class="pill ghost">再过一天</button><button class="pill ghost" data-close>收起长卷</button></div>
+  </dialog>
+
+  <!-- 竖屏提示 -->
+  <div id="rotateTip" class="rotate-tip" hidden><span>横过手机，长卷看得更舒展</span><button id="rotateTipX" aria-label="知道了">知道了</button></div>
+  <div id="rotateGame" class="rotate-game"><div class="rg-phone"></div><p>小游戏横屏玩更顺手<br>请把手机横过来</p><button id="rotateGameX">仍用竖屏</button></div>
+
+  <!-- 开卷 -->
+  <div id="intro" class="intro" hidden>
+    <div class="intro-scroll">
+      <div class="intro-rod left"></div>
+      <div class="intro-paper">
+        <div class="intro-seal">汉臣</div>
+        <h1>长春百子图</h1>
+        <p class="intro-sub">宋 · 苏汉臣（传）　绢本设色长卷</p>
+        <p class="intro-text">春园桃李，夏塘荷风，秋竹虫鸣，冬院梅香。<br>一百一十一个孩子，藏在这卷画里嬉戏。<br>随红衣童子从卷首入画，把他们一个个找出来吧。</p>
+        <button id="introGo" class="big-btn">展 卷</button>
+        <p class="intro-tip">← → 行走 · 点击孩子寻子 · 印章处玩游戏</p>
+      </div>
+      <div class="intro-rod right"></div>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="data/assets.js"></script>
+  <script src="data/hero-rig.js"></script>
+  <script src="data/occluders.js"></script>
+  <script src="data/actors-npm.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/painting.js"></script>
+  <script src="js/actors.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/games/host.js"></script>
+  <script src="js/games/lion.js"></script>
+  <script src="js/games/hide.js"></script>
+  <script src="js/games/jianzi.js"></script>
+  <script src="js/games/cricket.js"></script>
+  <script src="js/games/swing.js"></script>
+  <script src="js/games/fishing.js"></script>
+  <script src="js/games/lotus.js"></script>
+  <script src="js/mood.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
